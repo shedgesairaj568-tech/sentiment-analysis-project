@@ -1,28 +1,35 @@
 from fastapi import FastAPI
+from pydantic import BaseModel
 import joblib
+import os
 
-# Create FastAPI app
-app = FastAPI()
+# Initialize the API
+app = FastAPI(title="Sentiment Analysis API")
 
-# Load model and vectorizer
-model = joblib.load("../model/model.pkl")
-vectorizer = joblib.load("../model/vectorizer.pkl")
+# Load the AI assets
+model = joblib.load("../model_final.pkl")
+vectorizer = joblib.load("../vectorizer_final.pkl")
 
-# Home route
-@app.get("/")
-def home():
-    return {"message": "AI Sentiment API is running"}
+# Data validation using Pydantic
+class TextRequest(BaseModel):
+    text: str
 
-# Prediction route
+# Endpoint 1: Health Check (Required for Cloud Hosting)
+@app.get("/health")
+def health_check():
+    return {"status": "200 OK", "message": "API is alive and healthy"}
+
+# Endpoint 2: Prediction
 @app.post("/predict")
-def predict(text: str):
-
-    vec = vectorizer.transform([text])
-    prediction = model.predict(vec)[0]
-
-    if prediction == 1:
-        result = "Positive"
-    else:
-        result = "Negative"
-
-    return {"prediction": result}
+def predict_sentiment(request: TextRequest):
+    # Process text
+    transformed = vectorizer.transform([request.text])
+    prediction = model.predict(transformed)[0]
+    
+    # Return JSON response
+    sentiment = "Positive" if prediction == 1 else "Negative"
+    return {
+        "input_text": request.text,
+        "prediction": sentiment,
+        "status_code": 200
+    }
